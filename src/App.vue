@@ -41,6 +41,8 @@
 
       <!-- Состояния EMPTY и SUCCESS -->
       <template v-else>
+        <ItemForm @create="handleCreateItem" />
+
         <FilterPanel
           :filters="filters"
           :selected-status="selectedStatus"
@@ -64,7 +66,7 @@
 
         <section v-if="filteredItems.length === 0" class="state-box state-empty">
           <h2>Задачи не найдены</h2>
-          <p>Измените параметры фильтрации или переключите состояние приложения.</p>
+          <p>Измените параметры фильтрации или добавьте новую задачу выше.</p>
           <button
             type="button"
             class="btn btn-primary"
@@ -89,6 +91,7 @@
 
 <script>
 import FilterPanel from './components/FilterPanel.vue'
+import ItemForm from './components/ItemForm.vue'
 import ItemList from './components/ItemList.vue'
 
 export default {
@@ -96,6 +99,7 @@ export default {
 
   components: {
     FilterPanel,
+    ItemForm,
     ItemList
   },
 
@@ -193,6 +197,22 @@ export default {
     resetToSuccess() {
       this.resetFilters()
       this.currentState = 'success'
+    },
+
+    handleCreateItem(payload) {
+      const nextId =
+        this.items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1
+
+      this.items.unshift({
+        id: nextId,
+        title: payload.title,
+        status: payload.status,
+        priority: payload.priority
+      })
+
+      if (this.currentState === 'empty') {
+        this.currentState = 'success'
+      }
     },
 
     handleSelectItem(id) {
