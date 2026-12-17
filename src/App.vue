@@ -41,35 +41,63 @@
 
       <!-- Состояния EMPTY и SUCCESS -->
       <template v-else>
+        <FilterPanel
+          :filters="filters"
+          :selected-status="selectedStatus"
+          :search-query="searchQuery"
+          :sort-by="sortBy"
+          @update:status="selectedStatus = $event"
+          @update:search="searchQuery = $event"
+          @update:sort="sortBy = $event"
+          @reset="resetFilters"
+        />
+
         <section class="stats-bar">
-          <span>Всего задач: <strong>{{ activeItems.length }}</strong></span>
-          <span>Показано: <strong>{{ filteredItems.length }}</strong></span>
+          <div class="stats-left">
+            <span>Всего задач: <strong>{{ activeItems.length }}</strong></span>
+            <span>Показано: <strong>{{ filteredItems.length }}</strong></span>
+          </div>
+          <div v-if="selectedItem" class="selected-banner">
+            Выбрана: <strong>{{ selectedItem.title }}</strong> (приоритет {{ selectedItem.priority }})
+          </div>
         </section>
 
         <section v-if="filteredItems.length === 0" class="state-box state-empty">
-          <h2>Список задач пуст</h2>
-          <p>Нет задач для выбранного состояния или фильтра.</p>
+          <h2>Задачи не найдены</h2>
+          <p>Измените параметры фильтрации или переключите состояние приложения.</p>
           <button
-            v-if="currentState === 'empty'"
             type="button"
             class="btn btn-primary"
             @click="resetToSuccess"
           >
-            Вернуть данные (success)
+            Сбросить фильтры и показать список
           </button>
         </section>
 
-        <section v-else class="preview-list">
-          <p>Загружено задач: {{ filteredItems.length }} (компоненты списка подключим на следующем шаге)</p>
-        </section>
+        <ItemList
+          v-else
+          :items="filteredItems"
+          :selected-item-id="selectedItemId"
+          @select="handleSelectItem"
+          @cycle-status="handleCycleStatus"
+          @remove="handleRemoveItem"
+        />
       </template>
     </main>
   </div>
 </template>
 
 <script>
+import FilterPanel from './components/FilterPanel.vue'
+import ItemList from './components/ItemList.vue'
+
 export default {
   name: 'App',
+
+  components: {
+    FilterPanel,
+    ItemList
+  },
 
   data() {
     return {
@@ -80,6 +108,7 @@ export default {
       errorMessage: '',
       selectedStatus: 'all',
       searchQuery: '',
+      sortBy: 'default',
       selectedItemId: null
     }
   },
@@ -92,7 +121,7 @@ export default {
     filteredItems() {
       const query = this.searchQuery.trim().toLowerCase()
 
-      return this.activeItems.filter((item) => {
+      const filtered = this.activeItems.filter((item) => {
         const matchesStatus =
           this.selectedStatus === 'all' || item.status === this.selectedStatus
         const matchesQuery =
@@ -100,6 +129,19 @@ export default {
 
         return matchesStatus && matchesQuery
       })
+
+      if (this.sortBy === 'priority_desc') {
+        return [...filtered].sort((a, b) => b.priority - a.priority)
+      }
+      if (this.sortBy === 'priority_asc') {
+        return [...filtered].sort((a, b) => a.priority - b.priority)
+      }
+
+      return filtered
+    },
+
+    selectedItem() {
+      return this.activeItems.find((item) => item.id === this.selectedItemId) || null
     }
   },
 
@@ -142,10 +184,35 @@ export default {
       }
     },
 
-    resetToSuccess() {
+    resetFilters() {
       this.selectedStatus = 'all'
       this.searchQuery = ''
+      this.sortBy = 'default'
+    },
+
+    resetToSuccess() {
+      this.resetFilters()
       this.currentState = 'success'
+    },
+
+    handleSelectItem(id) {
+      this.selectedItemId = this.selectedItemId === id ? null : id
+    },
+
+    handleCycleStatus(id) {
+      const order = ['new', 'doing', 'done']
+      const target = this.items.find((item) => item.id === id)
+      if (!target) return
+
+      const nextIndex = (order.indexOf(target.status) + 1) % order.length
+      target.status = order[nextIndex]
+    },
+
+    handleRemoveItem(id) {
+      this.items = this.items.filter((item) => item.id !== id)
+      if (this.selectedItemId === id) {
+        this.selectedItemId = null
+      }
     }
   },
 
